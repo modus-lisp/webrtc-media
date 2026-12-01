@@ -21,7 +21,8 @@ format and the capture-driven sender — stays, because that IS transport."
      (:file "audio")       ; the 20 ms / 8 kHz audio frame + the SOURCE thunk that produces one
      (:file "rtp")         ; RTP + RTCP header pack/parse (RFC 3550)
      (:file "srtp")        ; DTLS-SRTP keying (RFC 5764) + SRTP/SRTCP AES-GCM (RFC 7714)
-     (:file "rtcp")))))    ; the peer's feedback on our video: NACK (lost packets), PLI (picture loss)
+     (:file "rtcp"))))     ; the peer's feedback on our video: NACK (lost packets), PLI (picture loss)
+  :in-order-to ((test-op (test-op "webrtc-media/test"))))
 
 (defsystem "webrtc-media/rtc"
   :description "Session glue: full-duplex G.711/SRTP audio over a webrtc-data ICE/DTLS transport."
@@ -35,3 +36,17 @@ format and the capture-driven sender — stays, because that IS transport."
     :serial t
     :components ((:file "session")
                  (:file "vp8-rtp")))))   ; VP8 RTP payload format (RFC 7741) + video sender
+
+;;; Every offline test: pure functions over bytes, and a tone through the audio path.  bin/test.
+(defsystem "webrtc-media/test"
+  :depends-on ("webrtc-media" "seal")
+  :components
+  ((:module "inspect"
+    :serial t
+    :components ((:file "rtp-gate")       ; RTP header bytes, against RFC 3550
+                 (:file "rtcp-gate")      ; SRTCP (RFC 7714 §9) and NACK / PLI (RFC 4585)
+                 (:file "audio-seam"))))  ; 440 Hz through G.711 -> RTP -> SRTP -> decode
+  ;; Each RUN signals an error on a failure: test-op ignores what PERFORM returns.
+  :perform (test-op (o c) (uiop:symbol-call :webrtc-media.rtp-gate :run)
+                          (uiop:symbol-call :webrtc-media.rtcp-gate :run)
+                          (uiop:symbol-call :wm-audio-seam :run)))

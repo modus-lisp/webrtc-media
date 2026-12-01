@@ -1,0 +1,22 @@
+":" ; exec "${LISP:-sbcl}" --script "$0" "$@"
+;;;; bin/test — webrtc-media's tests, offline: RTP header bytes, SRTCP and its NACK / PLI,
+;;;; and a 440 Hz tone through G.711, RTP and SRTP.  Exits 0 only if every check passed.
+;;;; `bin/test --help'.
+
+(require :asdf)
+(when (intersection (uiop:command-line-arguments) '("-h" "--help") :test #'string=)
+  (format t "usage: bin/test~%~%Run webrtc-media's offline test suite.  No network.~%~%~
+             environment:~%  LISP   the Lisp to run on (default: sbcl)~%")
+  (uiop:quit 0))
+
+(let* ((repo (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*)))
+       (ql (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
+  (unless (or (find-package "QL") (not (probe-file ql))) (load ql))
+  (asdf:initialize-source-registry
+   `(:source-registry (:tree ,(uiop:pathname-parent-directory-pathname repo))
+                      (:exclude "vendor" "deps" ".claude" ".git") :inherit-configuration)))
+
+(uiop:quit (handler-case (progn (handler-bind ((warning #'muffle-warning))
+                                  (asdf:test-system "webrtc-media"))
+                                (format t "~&webrtc-media: every test passed~%") 0)
+             (error (e) (format t "~&webrtc-media: FAILED: ~a~%" e) 1)))

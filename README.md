@@ -1,7 +1,8 @@
 # webrtc-media
 
 A from-scratch WebRTC **media plane** in pure Common Lisp — SRTP/SRTCP (AES-GCM,
-RFC 7714), RTP/RTCP framing (RFC 3550), the G.711 codec, and a VP8 encoder.
+RFC 7714), RTP/RTCP framing (RFC 3550), and the VP8 RTP payload format (RFC 7741).
+The codecs themselves are G.711 from [reed](../reed) and VP8 from [reel](../reel).
 Pairs with [webrtc-data](../webrtc-data) (the SCTP data-channel plane) on the
 same bundled ICE/DTLS transport; SRTP keys come from the DTLS handshake
 (RFC 5764) via `seal`.
@@ -50,8 +51,16 @@ one stream.
 ## Tests
 
 ```sh
-sbcl --dynamic-space-size 2048 --non-interactive --load inspect/audio-seam.lisp
+bin/test    # offline, a second or two
 ```
+
+`bin/test` runs `(asdf:test-system "webrtc-media")`, which is three suites in `inspect/`:
+`rtp-gate.lisp` checks the RTP header's bytes against RFC 3550, `rtcp-gate.lisp` decrypts
+an SRTCP packet built byte by byte from RFC 7714's layout and reads the NACK and PLI it
+carries, and `audio-seam.lisp` is the signal check below. It is a Lisp file that runs on
+`$LISP` (default `sbcl`): `LISP=modus bin/test`. Sibling checkouts of seal, reed, reel and
+their dependencies beside this one, as in the workspace or CI, are found by it.
+webrtc-media is a library and has no command of its own.
 
 `inspect/audio-seam.lisp` puts a tone of a known frequency in at `:source` and
 runs it through everything except ICE — G.711 encode, RTP pack, SRTP protect,
@@ -61,3 +70,7 @@ is *at 440 Hz* rather than merely present is the point: a path that dropped,
 doubled or half-rate-ed the samples still delivers plausible bytes, identical
 packet counts, identical sequence numbers and an identical RMS level. The gate
 carries its own negative control proving exactly that.
+
+## License
+
+MIT; see `LICENSE`.
